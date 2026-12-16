@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-16
+
 ### Added
 
 - First version of the ABUS Smartvest / caméras integration (cloud): control panel (arm, home mode, alarm, tamper), detectors (motion, opening, smoke, battery) and cameras (images).
@@ -24,4 +26,5 @@ the notes of the version's GitHub Release.
 
 - The demo devices, weather driver and demo scene/widget entries of the template.
 
-[Unreleased]: https://github.com/gboulvin/gladys-abus-smartvest-cameras/commits/main
+[Unreleased]: https://github.com/gboulvin/gladys-abus-smartvest-cameras/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/gboulvin/gladys-abus-smartvest-cameras/releases/tag/v1.1.0
