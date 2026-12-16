@@ -12,6 +12,16 @@ the notes of the version's GitHub Release.
 
 ### Added
 
-- First version of the ABUS Smartvest / caméras integration, created from the Gladys JavaScript template.
+- First version of the ABUS Smartvest / caméras integration (cloud): control panel (arm, home mode, alarm, tamper), detectors (motion, opening, smoke, battery) and cameras (images).
+- Scene triggers (alarm triggered, mode changed, tamper detected, detector triggered), scene actions (set the alarm mode, refresh the status, take a camera snapshot) and the _Security status_ dashboard widget.
+- Documentation and manifest texts in English, French, German and Spanish; cover image.
+
+### Changed
+
+- The SDK `@gladysassistant/integration-sdk` is at its latest version (0.16.1, no bump needed).
+
+### Removed
+
+- The demo devices, weather driver and demo scene/widget entries of the template.
 
 [Unreleased]: https://github.com/gboulvin/gladys-abus-smartvest-cameras/commits/main

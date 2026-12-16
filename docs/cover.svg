@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 534" width="800" height="534">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a1d21"/>
+      <stop offset="1" stop-color="#2b3037"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="534" fill="url(#bg)"/>
+  <rect x="0" y="498" width="800" height="36" fill="#f5c400"/>
+  <!-- shield -->
+  <path d="M400 60 L530 105 V215 C530 290 475 335 400 365 C325 335 270 290 270 215 V105 Z" fill="#f5c400"/>
+  <path d="M400 85 L508 122 V213 C508 275 464 312 400 338 C336 312 292 275 292 213 V122 Z" fill="#1a1d21"/>
+  <!-- camera in the shield -->
+  <rect x="340" y="168" width="96" height="64" rx="12" fill="#f5c400"/>
+  <path d="M440 190 L476 172 V228 L440 210 Z" fill="#f5c400"/>
+  <circle cx="378" cy="200" r="16" fill="#1a1d21"/>
+  <circle cx="378" cy="200" r="7" fill="#f5c400"/>
+  <text x="400" y="430" font-family="Arial, Helvetica, sans-serif" font-size="56" font-weight="700" fill="#ffffff" text-anchor="middle">ABUS Smartvest</text>
+  <text x="400" y="472" font-family="Arial, Helvetica, sans-serif" font-size="30" fill="#f5c400" text-anchor="middle">alarme &amp; caméras</text>
+</svg>

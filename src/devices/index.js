@@ -1,153 +1,271 @@
 // -----------------------------------------------------------------------------
-// Device registry.
+// Devices: the installation read from the ABUS cloud becomes Gladys devices.
 //
-// Add or remove device types here. Each device lives in its own file and
-// exposes the same shape:
-//   - key                        : short identifier (used in logs)
-//   - deviceExternalId(gladys)   : the device external_id (for dispatch)
-//   - buildDevice(gladys, config): the discovery payload sent to Gladys. Every
-//     feature carries `name`, `min`, `max`, `read_only` and `has_feedback`,
-//     even a text or image one (min: 0, max: 0): see switchDevice.js
-//   - onPoll(gladys, config)      (optional): periodic read, for a device
-//     published with a `poll_frequency` (see createPoller below)
-//   - onSetValue(gladys, {...})   (optional): run a user command
-//   - onGetImage(gladys, {...})   (optional): fresh camera capture, resolved
-//     as an `image/jpg;base64,...` string (cameras only)
-//   - startPush(gladys, config)   (optional): subscribe to a real-time stream
-//   - transport(gladys, config)   (optional): effective transport of the
-//     device, shown as a badge in Gladys. Either a plain string ('local' |
-//     'cloud' | 'unreachable') or an object `{ transport, degraded, message }`
-//     to also flag the "works, but not nominal" state (orange dot + tooltip)
-//   - identify(gladys, {...})     (optional): make the physical device signal
-//     itself (blink...), used by the `identify` manifest action
-//   - actions                     (optional): manifest action handlers, keyed
-//     by the action `key` declared in gladys-assistant-integration.json
-//   - sceneTriggers               (optional): keys of the manifest
-//     `scene_triggers` the device fires with `gladys.publishSceneEvent`
+//   panel   the control panel: arm / home-arm switches, alarm, tamper
+//   zone    one detector (motion, opening, smoke...): state, tamper, battery
+//   camera  one camera: image only (see onGetImage in index.js)
+//
+// Platform ids (panel/zone/camera ids of the cloud) build the external ids:
+// they are forever, never derive them from a name.
 // -----------------------------------------------------------------------------
 
-import { DEVICE_POLL_FREQUENCIES } from '@gladysassistant/integration-sdk';
-import { weatherStation } from './weatherStation.js';
-import { switchDevice } from './switchDevice.js';
-import { light } from './light.js';
-import { plug } from './plug.js';
-import { motionSensor } from './motionSensor.js';
-import { camera } from './camera.js';
+import {
+  DEVICE_FEATURE_CATEGORIES as CATEGORY,
+  DEVICE_FEATURE_TYPES as TYPE,
+  DEVICE_POLL_FREQUENCIES,
+} from '@gladysassistant/integration-sdk';
+import { ALARM_MODES, ZONE_KINDS } from '../client.js';
 
-export const DEVICE_BLUEPRINTS = [weatherStation, switchDevice, light, plug, motionSensor, camera];
+export const DEVICE_TYPES = { PANEL: 'panel', ZONE: 'zone', CAMERA: 'camera' };
+export const FEATURES = {
+  ARMED: 'armed',
+  HOME: 'home',
+  ALARM: 'alarm',
+  TAMPER: 'tamper',
+  STATE: 'state',
+  BATTERY_LOW: 'battery-low',
+  IMAGE: 'image',
+};
 
-// Every scene trigger key the devices fire: each one must be declared in the
-// manifest `scene_triggers` field, or the core answers 404 (see the tests).
-export const SCENE_TRIGGER_KEYS = DEVICE_BLUEPRINTS.flatMap((bp) => bp.sceneTriggers ?? []);
+// Scene trigger keys, as declared in the manifest (keys are forever).
+export const TRIGGERS = {
+  ALARM_TRIGGERED: 'alarm_triggered',
+  MODE_CHANGED: 'mode_changed',
+  TAMPER_DETECTED: 'tamper_detected',
+  ZONE_TRIGGERED: 'zone_triggered',
+};
+export const SCENE_TRIGGER_KEYS = Object.values(TRIGGERS);
 
-/**
- * Build the discovery payload for Gladys (all devices).
- */
-export function buildDiscoveredDevices(gladys, config) {
-  return DEVICE_BLUEPRINTS.map((bp) => bp.buildDevice(gladys, config));
+const binary = (name, externalId, category, type, extra = {}) => ({
+  name,
+  external_id: externalId,
+  category,
+  type,
+  min: 0,
+  max: 1,
+  read_only: true,
+  has_feedback: false,
+  keep_history: true,
+  ...extra,
+});
+
+const ZONE_CATEGORY = {
+  [ZONE_KINDS.MOTION]: CATEGORY.MOTION_SENSOR,
+  [ZONE_KINDS.OPENING]: CATEGORY.OPENING_SENSOR,
+  [ZONE_KINDS.SMOKE]: CATEGORY.SMOKE_SENSOR,
+  [ZONE_KINDS.OTHER]: CATEGORY.OPENING_SENSOR,
+};
+
+const idsOf = (gladys, type, id) => gladys.externalIds(type, id);
+
+function buildPanel(gladys, panel) {
+  const ids = idsOf(gladys, DEVICE_TYPES.PANEL, panel.id);
+  const writable = { read_only: false, has_feedback: true };
+  return {
+    name: panel.name,
+    external_id: ids.device,
+    features: [
+      binary('Armed', ids.feature(FEATURES.ARMED), CATEGORY.SWITCH, TYPE.SWITCH.BINARY, writable),
+      binary(
+        'Home mode',
+        ids.feature(FEATURES.HOME),
+        CATEGORY.SWITCH,
+        TYPE.SWITCH.BINARY,
+        writable,
+      ),
+      binary('Alarm', ids.feature(FEATURES.ALARM), CATEGORY.SIREN, TYPE.SIREN.BINARY),
+      binary('Tamper', ids.feature(FEATURES.TAMPER), CATEGORY.TAMPER, TYPE.TAMPER.BINARY),
+    ],
+    // Gladys polls once a minute at most; the refresh interval of the config
+    // is applied by skipping polls (createPoller).
+    should_poll: true,
+    poll_frequency: DEVICE_POLL_FREQUENCIES.EVERY_MINUTES,
+  };
+}
+
+function buildZone(gladys, zone) {
+  const ids = idsOf(gladys, DEVICE_TYPES.ZONE, zone.id);
+  return {
+    name: zone.name,
+    external_id: ids.device,
+    features: [
+      binary(zone.name, ids.feature(FEATURES.STATE), ZONE_CATEGORY[zone.kind], TYPE.SENSOR.BINARY),
+      binary('Tamper', ids.feature(FEATURES.TAMPER), CATEGORY.TAMPER, TYPE.TAMPER.BINARY),
+      binary(
+        'Battery low',
+        ids.feature(FEATURES.BATTERY_LOW),
+        CATEGORY.BATTERY_LOW,
+        TYPE.BATTERY_LOW.BINARY,
+      ),
+    ],
+  };
+}
+
+function buildCamera(gladys, camera) {
+  const ids = idsOf(gladys, DEVICE_TYPES.CAMERA, camera.id);
+  return {
+    name: camera.name,
+    external_id: ids.device,
+    features: [
+      {
+        name: 'Image',
+        external_id: ids.feature(FEATURES.IMAGE),
+        category: CATEGORY.CAMERA,
+        type: TYPE.CAMERA.IMAGE,
+        // No range for an image, but Gladys stores min and max NOT NULL.
+        min: 0,
+        max: 0,
+        read_only: true,
+        has_feedback: false,
+        keep_history: false,
+      },
+    ],
+  };
+}
+
+/** The discovery payload: panel, zones and cameras of the installation. */
+export function buildDiscoveredDevices(gladys, installation) {
+  return [
+    buildPanel(gladys, installation.panel),
+    ...installation.zones.map((zone) => buildZone(gladys, zone)),
+    ...installation.cameras.map((camera) => buildCamera(gladys, camera)),
+  ];
 }
 
 /**
- * Find the blueprint that owns a given device, from its external_id
- * (used to route onPoll / onSetValue / onGetImage to the right device).
+ * Which item of the installation a Gladys device is, from its external_id.
+ * @returns {{ type: string, item: object } | undefined}
  */
-export function findBlueprintByDevice(gladys, device) {
-  return DEVICE_BLUEPRINTS.find((bp) => bp.deviceExternalId(gladys) === device.external_id);
+export function findTarget(gladys, installation, externalId) {
+  if (!installation) {
+    return undefined;
+  }
+  if (idsOf(gladys, DEVICE_TYPES.PANEL, installation.panel.id).device === externalId) {
+    return { type: DEVICE_TYPES.PANEL, item: installation.panel };
+  }
+  const zone = installation.zones.find(
+    (z) => idsOf(gladys, DEVICE_TYPES.ZONE, z.id).device === externalId,
+  );
+  if (zone) {
+    return { type: DEVICE_TYPES.ZONE, item: zone };
+  }
+  const camera = installation.cameras.find(
+    (c) => idsOf(gladys, DEVICE_TYPES.CAMERA, c.id).device === externalId,
+  );
+  return camera ? { type: DEVICE_TYPES.CAMERA, item: camera } : undefined;
+}
+
+const flag = (value) => (value ? 1 : 0);
+
+/** The states of every feature that reads from the installation. */
+export function buildStates(gladys, installation) {
+  const { panel } = installation;
+  const panelIds = idsOf(gladys, DEVICE_TYPES.PANEL, panel.id);
+  const state = (externalId, value) => ({
+    device_feature_external_id: externalId,
+    state: flag(value),
+  });
+  return [
+    state(panelIds.feature(FEATURES.ARMED), panel.mode === ALARM_MODES.ARMED),
+    state(panelIds.feature(FEATURES.HOME), panel.mode === ALARM_MODES.HOME),
+    state(panelIds.feature(FEATURES.ALARM), panel.alarm),
+    state(panelIds.feature(FEATURES.TAMPER), panel.tamper),
+    ...installation.zones.flatMap((zone) => {
+      const ids = idsOf(gladys, DEVICE_TYPES.ZONE, zone.id);
+      return [
+        state(ids.feature(FEATURES.STATE), zone.triggered),
+        state(ids.feature(FEATURES.TAMPER), zone.tamper),
+        state(ids.feature(FEATURES.BATTERY_LOW), zone.battery_low),
+      ];
+    }),
+  ];
+}
+
+/**
+ * The scene events born from the change between two reads: one per
+ * TRANSITION (0 -> 1), never one per read (the core admits 300 events/min).
+ * `data` is flat and only holds keys the manifest triggers declare.
+ */
+export function detectEvents(gladys, previous, current) {
+  if (!previous) {
+    return [];
+  }
+  const panelDevice = idsOf(gladys, DEVICE_TYPES.PANEL, current.panel.id).device;
+  const events = [];
+  const rose = (before, now) => Boolean(now) && !before;
+  const zonePairs = current.zones.map((zone) => ({
+    zone,
+    before: previous.zones.find((z) => z.id === zone.id),
+    device: idsOf(gladys, DEVICE_TYPES.ZONE, zone.id).device,
+  }));
+  const triggered = zonePairs.filter(
+    ({ zone, before }) => before && rose(before.triggered, zone.triggered),
+  );
+
+  if (previous.panel.mode !== current.panel.mode) {
+    events.push({
+      key: TRIGGERS.MODE_CHANGED,
+      data: { device: panelDevice, mode: current.panel.mode, previous_mode: previous.panel.mode },
+    });
+  }
+  if (rose(previous.panel.alarm, current.panel.alarm)) {
+    events.push({
+      key: TRIGGERS.ALARM_TRIGGERED,
+      data: { device: panelDevice, mode: current.panel.mode, zone: triggered[0]?.zone.name ?? '' },
+    });
+  }
+  if (rose(previous.panel.tamper, current.panel.tamper)) {
+    events.push({
+      key: TRIGGERS.TAMPER_DETECTED,
+      data: { device: panelDevice, source: current.panel.name },
+    });
+  }
+  for (const { zone, before, device } of zonePairs) {
+    if (before && rose(before.tamper, zone.tamper)) {
+      events.push({ key: TRIGGERS.TAMPER_DETECTED, data: { device, source: zone.name } });
+    }
+  }
+  for (const { zone, device } of triggered) {
+    events.push({
+      key: TRIGGERS.ZONE_TRIGGERED,
+      data: { device, zone: zone.name, kind: zone.kind },
+    });
+  }
+  return events;
+}
+
+/**
+ * Publish the states of a fresh read and fire the scene events it implies.
+ * `previous` is the read before (undefined on the first one: no event, the
+ * integration cannot tell what happened while it was off).
+ */
+export async function publishInstallation(gladys, previous, current) {
+  await gladys.publishChangedStates(buildStates(gladys, current));
+  for (const { key, data } of detectEvents(gladys, previous, current)) {
+    await gladys.publishSceneEvent(key, data);
+  }
 }
 
 // Gladys' poll ticks drift by a few milliseconds: a read due within the next
-// half-minute runs now, so a 300 s interval does not slip to 360 s.
+// half-minute runs now, so a 60 s interval does not slip to 120 s.
 const POLL_TOLERANCE_MS = DEVICE_POLL_FREQUENCIES.EVERY_MINUTES / 2;
 
 /**
- * Create the `onPoll` dispatcher: route the poll to the owner blueprint, at
- * the refresh interval the user chose (`poll_frequency` config, in seconds).
- *
- * Gladys polls a device at a fixed pace, read once when the device is
- * created and at most once a minute (DEVICE_POLL_FREQUENCIES). The polled
- * devices declare that minute, and the slower interval of the config is
- * applied here by skipping the polls in between: the user can change it at
- * any time, without re-creating the devices.
- *
- * Resolves `true` when the device was read, `false` when the poll was
- * skipped. A read that throws is retried at the next poll.
+ * `onPoll` throttle: Gladys polls every minute, the user's `poll_frequency`
+ * (seconds) decides which polls actually read the cloud.
  */
 export function createPoller() {
-  const lastReads = new Map();
-  return async function pollDevice(gladys, device, config) {
-    const blueprint = findBlueprintByDevice(gladys, device);
-    if (!blueprint || typeof blueprint.onPoll !== 'function') {
-      return false;
-    }
+  let lastRead;
+  return async function poll(config, read) {
     const now = Date.now();
-    const lastRead = lastReads.get(device.external_id);
     if (
       lastRead !== undefined &&
       now - lastRead < config.poll_frequency * 1000 - POLL_TOLERANCE_MS
     ) {
       return false;
     }
-    await blueprint.onPoll(gladys, config);
-    lastReads.set(device.external_id, now);
+    await read();
+    lastRead = now;
     return true;
-  };
-}
-
-/**
- * Build the `publishTransports` payload: one entry per blueprint that reports
- * its effective transport (dual-channel devices). Devices with a single,
- * obvious channel simply do not implement `transport()`.
- *
- * A blueprint returns either a plain transport string, or an object
- * `{ transport, degraded, message }` when it needs to flag a degraded state
- * (SDK v0.7+): "it works, but not in the nominal mode" — e.g. local preferred
- * but refused, falling back to cloud. Entries WITHOUT `degraded` clear a
- * previously published degraded state, so nominal blueprints have nothing
- * special to do.
- */
-export function buildTransportEntries(gladys, config) {
-  return DEVICE_BLUEPRINTS.filter((bp) => typeof bp.transport === 'function').map((bp) => {
-    const reported = bp.transport(gladys, config);
-    const entry = typeof reported === 'string' ? { transport: reported } : reported;
-    return { external_id: bp.deviceExternalId(gladys), ...entry };
-  });
-}
-
-/**
- * Make a device signal itself (blink...) so the user can spot it among
- * identical hardware. Resolves `false` when the device has no way to.
- *
- * Written once, reached from three surfaces: the `identify` manifest action
- * (Configuration screen), the `identify_device` scene action (src/scenes.js)
- * and the button of the `demo_status` dashboard widget (src/widgets.js).
- */
-export async function signalDevice(gladys, externalId, config) {
-  const blueprint = findBlueprintByDevice(gladys, { external_id: externalId });
-  if (!blueprint || typeof blueprint.identify !== 'function') {
-    return false;
-  }
-  await blueprint.identify(gladys, { config });
-  return true;
-}
-
-/**
- * Handler of the `identify` manifest action: make the chosen device signal
- * itself, and say so under the button.
- *
- * `externalId` comes from the action's dynamic select (`"source": "devices"`
- * in the manifest): the Configuration screen populates the options with the
- * integration's OWN created devices (label = device name, value =
- * external_id), so the user never copies an identifier by hand.
- */
-export async function identifyDevice(gladys, externalId, config) {
-  if (!(await signalDevice(gladys, externalId, config))) {
-    return {
-      en: 'This device has no way to signal itself.',
-      fr: 'Cet appareil ne peut pas se signaler.',
-    };
-  }
-  return {
-    en: 'Look around: the device is signalling itself.',
-    fr: "Regardez autour de vous : l'appareil se signale.",
   };
 }
