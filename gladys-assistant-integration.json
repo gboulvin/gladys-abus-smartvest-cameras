@@ -3,177 +3,602 @@
   "type": "device",
   "name": "ABUS Smartvest / caméras",
   "description": {
-    "en": "Alarmes et caméras ABUS",
-    "fr": "Intégration ABUS Smartvest / caméras pour Gladys Assistant.",
-    "de": "ABUS Smartvest / caméras-Integration für Gladys Assistant.",
-    "es": "Integración de ABUS Smartvest / caméras para Gladys Assistant."
+    "en": "ABUS Smartvest alarm and cameras in Gladys: arm, sensors, images",
+    "fr": "Alarme ABUS Smartvest et caméras : armement, détecteurs, images",
+    "de": "ABUS Smartvest-Alarm und Kameras: Scharfschalten, Melder, Bilder",
+    "es": "Alarma ABUS Smartvest y cámaras: armado, detectores e imágenes"
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/gboulvin/gladys-abus-smartvest-cameras:1.0.0",
   "gladys_version": ">=5.1.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-abus-smartvest-cameras/main/cover.png",
   "categories": ["security"],
-  "transports": ["local", "cloud"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
-      "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Primeros pasos"
       },
-      "links": [
-        {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
-        }
-      ]
+      "description": {
+        "en": "Enter the account you use in the ABUS Smartvest app. The integration reads your installation from the ABUS cloud.",
+        "fr": "Saisissez le compte utilisé dans l'application ABUS Smartvest. L'intégration lit votre installation dans le cloud ABUS.",
+        "de": "Geben Sie das Konto der ABUS-Smartvest-App ein. Die Integration liest Ihre Anlage aus der ABUS-Cloud.",
+        "es": "Introduzca la cuenta de la app ABUS Smartvest. La integración lee su instalación desde la nube de ABUS."
+      }
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "email",
+      "type": "string",
+      "label": {
+        "en": "E-mail",
+        "fr": "E-mail",
+        "de": "E-Mail",
+        "es": "Correo electrónico"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "placeholder": {
+        "en": "e.g. name@example.com",
+        "fr": "ex. nom@exemple.fr",
+        "de": "z. B. name@beispiel.de",
+        "es": "p. ej. nombre@ejemplo.es"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "Password",
+        "fr": "Mot de passe",
+        "de": "Passwort",
+        "es": "Contraseña"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "required": true
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "key": "api_url",
+      "type": "string",
+      "label": {
+        "en": "API address",
+        "fr": "Adresse de l'API",
+        "de": "API-Adresse",
+        "es": "Dirección de la API"
+      },
+      "description": {
+        "en": "Base URL of the ABUS cloud API. Leave the default unless told otherwise.",
+        "fr": "URL de base de l'API du cloud ABUS. Gardez la valeur par défaut sauf indication contraire.",
+        "de": "Basis-URL der ABUS-Cloud-API. Standardwert beibehalten, sofern nichts anderes gesagt wird.",
+        "es": "URL base de la API de la nube ABUS. Deje el valor por defecto salvo indicación contraria."
+      },
       "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
+      "default": "https://smartvest.abus.com/api"
     },
     {
       "key": "poll_frequency",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Refresh interval (s)",
+        "fr": "Intervalle de rafraîchissement (s)",
+        "de": "Aktualisierungsintervall (s)",
+        "es": "Intervalo de actualización (s)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "How often the installation is read, in seconds (one minute minimum).",
+        "fr": "Fréquence de lecture de l'installation, en secondes (une minute minimum).",
+        "de": "Wie oft die Anlage gelesen wird, in Sekunden (mindestens eine Minute).",
+        "es": "Frecuencia de lectura de la instalación, en segundos (mínimo un minuto)."
       },
       "required": false,
-      "default": 300,
+      "default": 60,
       "min": 60,
       "max": 3600
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "alarm_triggered",
+      "label": {
+        "en": "Alarm triggered",
+        "fr": "Alarme déclenchée",
+        "de": "Alarm ausgelöst",
+        "es": "Alarma activada"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The alarm went off.",
+        "fr": "L'alarme s'est déclenchée.",
+        "de": "Der Alarm wurde ausgelöst.",
+        "es": "La alarma se ha activado."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
-          "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Panel",
+            "fr": "Centrale",
+            "de": "Zentrale",
+            "es": "Central"
+          },
+          "source": "devices"
         },
         {
-          "key": "target",
+          "key": "mode",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Mode when it went off",
+            "fr": "Mode au déclenchement",
+            "de": "Modus beim Auslösen",
+            "es": "Modo al activarse"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "armed",
+              "label": {
+                "en": "Armed",
+                "fr": "Armée",
+                "de": "Scharf",
+                "es": "Armada"
+              }
+            },
+            {
+              "value": "home",
+              "label": {
+                "en": "Home mode",
+                "fr": "Mode maison",
+                "de": "Heimmodus",
+                "es": "Modo casa"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "zone",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Zone that triggered it",
+            "fr": "Zone déclenchante",
+            "de": "Auslösende Zone",
+            "es": "Zona activadora"
+          }
+        },
+        {
+          "key": "mode",
+          "type": "string",
+          "label": {
+            "en": "Alarm mode",
+            "fr": "Mode de l'alarme",
+            "de": "Alarmmodus",
+            "es": "Modo de alarma"
+          }
+        }
+      ]
+    },
+    {
+      "key": "mode_changed",
+      "label": {
+        "en": "Alarm mode changed",
+        "fr": "Mode d'alarme modifié",
+        "de": "Alarmmodus geändert",
+        "es": "Modo de alarma cambiado"
+      },
+      "description": {
+        "en": "The panel was armed, set to home mode or disarmed.",
+        "fr": "La centrale a été armée, passée en mode maison ou désarmée.",
+        "de": "Die Zentrale wurde scharf, in den Heimmodus oder unscharf geschaltet.",
+        "es": "La central se armó, pasó a modo casa o se desarmó."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "label": {
+            "en": "Panel",
+            "fr": "Centrale",
+            "de": "Zentrale",
+            "es": "Central"
+          },
+          "source": "devices"
+        },
+        {
+          "key": "mode",
+          "type": "multi_select",
+          "label": {
+            "en": "New mode",
+            "fr": "Nouveau mode",
+            "de": "Neuer Modus",
+            "es": "Nuevo modo"
+          },
+          "options": [
+            {
+              "value": "armed",
+              "label": {
+                "en": "Armed",
+                "fr": "Armée",
+                "de": "Scharf",
+                "es": "Armada"
+              }
+            },
+            {
+              "value": "home",
+              "label": {
+                "en": "Home mode",
+                "fr": "Mode maison",
+                "de": "Heimmodus",
+                "es": "Modo casa"
+              }
+            },
+            {
+              "value": "disarmed",
+              "label": {
+                "en": "Disarmed",
+                "fr": "Désarmée",
+                "de": "Unscharf",
+                "es": "Desarmada"
+              }
+            }
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "key": "mode",
+          "type": "string",
+          "label": {
+            "en": "New mode",
+            "fr": "Nouveau mode",
+            "de": "Neuer Modus",
+            "es": "Nuevo modo"
+          }
+        },
+        {
+          "key": "previous_mode",
+          "type": "string",
+          "label": {
+            "en": "Previous mode",
+            "fr": "Mode précédent",
+            "de": "Vorheriger Modus",
+            "es": "Modo anterior"
+          }
+        }
+      ]
+    },
+    {
+      "key": "tamper_detected",
+      "label": {
+        "en": "Tamper detected",
+        "fr": "Sabotage détecté",
+        "de": "Sabotage erkannt",
+        "es": "Sabotaje detectado"
+      },
+      "description": {
+        "en": "The panel or a detector reports a tamper.",
+        "fr": "La centrale ou un détecteur signale un sabotage.",
+        "de": "Die Zentrale oder ein Melder meldet Sabotage.",
+        "es": "La central o un detector informa de un sabotaje."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "label": {
+            "en": "Panel or detector",
+            "fr": "Centrale ou détecteur",
+            "de": "Zentrale oder Melder",
+            "es": "Central o detector"
+          },
+          "source": "devices"
+        }
+      ],
+      "variables": [
+        {
+          "key": "source",
+          "type": "string",
+          "label": {
+            "en": "Source",
+            "fr": "Source",
+            "de": "Quelle",
+            "es": "Origen"
+          }
+        }
+      ]
+    },
+    {
+      "key": "zone_triggered",
+      "label": {
+        "en": "Detector triggered",
+        "fr": "Détecteur déclenché",
+        "de": "Melder ausgelöst",
+        "es": "Detector activado"
+      },
+      "description": {
+        "en": "A motion, opening or smoke detector triggered.",
+        "fr": "Un détecteur de mouvement, d'ouverture ou de fumée s'est déclenché.",
+        "de": "Ein Bewegungs-, Öffnungs- oder Rauchmelder hat ausgelöst.",
+        "es": "Un detector de movimiento, apertura o humo se activó."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "label": {
+            "en": "Detector",
+            "fr": "Détecteur",
+            "de": "Melder",
+            "es": "Detector"
+          },
+          "source": "devices"
+        },
+        {
+          "key": "kind",
+          "type": "multi_select",
+          "label": {
+            "en": "Detector type",
+            "fr": "Type de détecteur",
+            "de": "Meldertyp",
+            "es": "Tipo de detector"
+          },
+          "options": [
+            {
+              "value": "motion",
+              "label": {
+                "en": "Motion",
+                "fr": "Mouvement",
+                "de": "Bewegung",
+                "es": "Movimiento"
+              }
+            },
+            {
+              "value": "opening",
+              "label": {
+                "en": "Opening",
+                "fr": "Ouverture",
+                "de": "Öffnung",
+                "es": "Apertura"
+              }
+            },
+            {
+              "value": "smoke",
+              "label": {
+                "en": "Smoke",
+                "fr": "Fumée",
+                "de": "Rauch",
+                "es": "Humo"
+              }
+            }
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "key": "zone",
+          "type": "string",
+          "label": {
+            "en": "Detector name",
+            "fr": "Nom du détecteur",
+            "de": "Name des Melders",
+            "es": "Nombre del detector"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "string",
+          "label": {
+            "en": "Detector type",
+            "fr": "Type de détecteur",
+            "de": "Meldertyp",
+            "es": "Tipo de detector"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "set_alarm_mode",
+      "label": {
+        "en": "Set the alarm mode",
+        "fr": "Régler le mode d'alarme",
+        "de": "Alarmmodus setzen",
+        "es": "Establecer el modo de alarma"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Arm, set to home mode or disarm the panel.",
+        "fr": "Arme la centrale, la passe en mode maison ou la désarme.",
+        "de": "Schaltet die Zentrale scharf, in den Heimmodus oder unscharf.",
+        "es": "Arma la central, la pasa a modo casa o la desarma."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
-          "key": "device",
+          "key": "mode",
           "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "label": {
+            "en": "Mode",
+            "fr": "Mode",
+            "de": "Modus",
+            "es": "Modo"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": "armed",
+              "label": {
+                "en": "Armed",
+                "fr": "Armée",
+                "de": "Scharf",
+                "es": "Armada"
+              }
+            },
+            {
+              "value": "home",
+              "label": {
+                "en": "Home mode",
+                "fr": "Mode maison",
+                "de": "Heimmodus",
+                "es": "Modo casa"
+              }
+            },
+            {
+              "value": "disarmed",
+              "label": {
+                "en": "Disarmed",
+                "fr": "Désarmée",
+                "de": "Unscharf",
+                "es": "Desarmada"
+              }
+            }
+          ]
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
+          "key": "mode",
+          "type": "string",
+          "label": {
+            "en": "Resulting mode",
+            "fr": "Mode obtenu",
+            "de": "Erreichter Modus",
+            "es": "Modo resultante"
+          }
+        },
+        {
+          "key": "success",
           "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "Mode applied",
+            "fr": "Mode appliqué",
+            "de": "Modus angewendet",
+            "es": "Modo aplicado"
+          }
+        }
+      ]
+    },
+    {
+      "key": "refresh_status",
+      "label": {
+        "en": "Refresh the alarm status",
+        "fr": "Rafraîchir l'état de l'alarme",
+        "de": "Alarmstatus aktualisieren",
+        "es": "Actualizar el estado de la alarma"
+      },
+      "description": {
+        "en": "Read the installation now.",
+        "fr": "Lit l'installation immédiatement.",
+        "de": "Liest die Anlage sofort.",
+        "es": "Lee la instalación de inmediato."
+      },
+      "timeout_seconds": 30,
+      "outputs": [
+        {
+          "key": "mode",
+          "type": "string",
+          "label": {
+            "en": "Alarm mode",
+            "fr": "Mode de l'alarme",
+            "de": "Alarmmodus",
+            "es": "Modo de alarma"
+          }
+        },
+        {
+          "key": "alarm",
+          "type": "boolean",
+          "label": {
+            "en": "Alarm triggered",
+            "fr": "Alarme déclenchée",
+            "de": "Alarm ausgelöst",
+            "es": "Alarma activada"
+          }
+        },
+        {
+          "key": "open_zones",
+          "type": "number",
+          "label": {
+            "en": "Triggered detectors",
+            "fr": "Détecteurs déclenchés",
+            "de": "Ausgelöste Melder",
+            "es": "Detectores activados"
+          }
+        }
+      ]
+    },
+    {
+      "key": "take_snapshot",
+      "label": {
+        "en": "Take a camera snapshot",
+        "fr": "Prendre une image de caméra",
+        "de": "Kamerabild aufnehmen",
+        "es": "Capturar una imagen de cámara"
+      },
+      "description": {
+        "en": "Capture an image and publish it to the camera device.",
+        "fr": "Capture une image et la publie sur l'appareil caméra.",
+        "de": "Nimmt ein Bild auf und veröffentlicht es am Kameragerät.",
+        "es": "Captura una imagen y la publica en el dispositivo cámara."
+      },
+      "timeout_seconds": 30,
+      "fields": [
+        {
+          "key": "camera",
+          "type": "select",
+          "label": {
+            "en": "Camera",
+            "fr": "Caméra",
+            "de": "Kamera",
+            "es": "Cámara"
+          },
+          "required": true,
+          "source": "devices"
+        }
+      ],
+      "outputs": [
+        {
+          "key": "captured",
+          "type": "boolean",
+          "label": {
+            "en": "Image captured",
+            "fr": "Image capturée",
+            "de": "Bild aufgenommen",
+            "es": "Imagen capturada"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "security_status",
+      "label": {
+        "en": "Security status",
+        "fr": "État de la sécurité",
+        "de": "Sicherheitsstatus",
+        "es": "Estado de seguridad"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Alarm mode, triggered detectors, and arm / disarm buttons.",
+        "fr": "Mode de l'alarme, détecteurs déclenchés, boutons armer / désarmer.",
+        "de": "Alarmmodus, ausgelöste Melder, Schaltflächen Scharf / Unscharf.",
+        "es": "Modo de alarma, detectores activados y botones armar / desarmar."
+      },
+      "icon": "shield",
+      "action_timeout_seconds": 30
     }
   ]
 }

@@ -1,12 +1,10 @@
 # ABUS Smartvest / caméras
 
-Alarmes et caméras ABUS
-
-_Intégration ABUS Smartvest / caméras pour Gladys Assistant._
+ABUS Smartvest alarm and ABUS cameras in Gladys Assistant, through the ABUS cloud: arm / disarm, detectors, camera images, scene triggers and actions, dashboard widget.
 
 An external integration for [Gladys Assistant](https://gladysassistant.com), built with the official SDK [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js) (`^0.16.1`), from the [official JavaScript template](https://github.com/GladysAssistant/integration-template-js).
 
-> Status: in development. Follow the progress in the [issues](https://github.com/gboulvin/gladys-abus-smartvest-cameras/issues).
+> Status: first version. The ABUS cloud API is not documented by ABUS: the client (`src/client.js`) is isolated and still to be verified against a real account.
 
 ## Install
 
